@@ -10,7 +10,7 @@ const path = require("path");
 
 const required = ["SESSION_SECRET", "ADMIN_USERNAME", "ADMIN_PASSWORD_HASH", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_VERIFY_TOKEN"];
 const missing = required.filter(k => !process.env[k]);
-if (missing.length) console.warn("Eksik ortam değişkenleri:", missing.join(", "));
+if (missing.some(k => ["SESSION_SECRET","ADMIN_USERNAME","ADMIN_PASSWORD_HASH"].includes(k))) throw new Error("Güvenlik için SESSION_SECRET, ADMIN_USERNAME ve ADMIN_PASSWORD_HASH zorunludur.");
 
 const app = express();
 const db = new Database(process.env.DB_PATH || path.join(__dirname, "data.sqlite"));
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS logs (
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "1mb" }));
 app.use(session({
- secret: process.env.SESSION_SECRET || "change-this-before-deploy",
+ secret: process.env.SESSION_SECRET,
  resave: false, saveUninitialized: false,
  store: new SQLiteStore({ db: "sessions.sqlite", dir: path.dirname(process.env.DB_PATH || path.join(__dirname, "data.sqlite")) }),
  cookie: { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", maxAge: 8 * 60 * 60 * 1000 }
@@ -87,8 +87,10 @@ app.post("/api/campaigns/:id/send", auth, async (req,res) => {
  if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID) return res.status(503).json({error:"WhatsApp Cloud API ayarları yapılmamış."});
  let sent=0, failed=0;
  for (const r of recipients) {
+  const already = db.prepare("SELECT id FROM logs WHERE campaign_id=? AND recipient=? AND status='sent'").get(campaign.id,r.phone);
+  if (already) continue;
   try {
-   const response = await fetch("https://graph.facebook.com/v21.0/"+process.env.WHATSAPP_PHONE_NUMBER_ID+"/messages", {
+   const response = await fetch("https://graph.facebook.com/"+(process.env.WHATSAPP_API_VERSION || "v23.0")+""+process.env.WHATSAPP_PHONE_NUMBER_ID+"/messages", {
     method:"POST", headers:{Authorization:"Bearer "+process.env.WHATSAPP_TOKEN,"Content-Type":"application/json"},
     body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:r.phone,type:"text",text:{preview_url:false,body:campaign.body}})
    });
@@ -100,7 +102,7 @@ app.post("/api/campaigns/:id/send", auth, async (req,res) => {
   }
  }
  db.prepare("UPDATE campaigns SET status=? WHERE id=?").run(failed ? (sent ? "partial" : "failed") : "sent",campaign.id);
- res.json({sent,failed,total:recipients.length});
+ res.json({sent,failed,skipped:recipients.length-sent-failed,total:recipients.length});
 });
 
 app.get("/webhook", (req,res) => {
