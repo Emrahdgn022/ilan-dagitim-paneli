@@ -43,7 +43,7 @@ async function start() {
    const body = textOf(m.message);
    if (!body) continue;
    const group = db.prepare("SELECT name,approved FROM wa_groups WHERE jid=?").get(jid);
-   if (!group?.approved) continue;
+   // Kaynak mesajları tüm gruplardan kaydet; onay yalnızca hedef gruplara gönderimde aranır.
    try { db.prepare("INSERT OR IGNORE INTO wa_messages(group_jid,group_name,sender,body,message_key) VALUES(?,?,?,?,?)").run(jid,group?.name || jid,m.key.participant || "",body,m.key.id || null); } catch {}
   }
  });
