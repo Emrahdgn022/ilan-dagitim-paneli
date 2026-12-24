@@ -7,6 +7,7 @@ const bcrypt = require("bcryptjs");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const path = require("path");
+const wa = require("./wa");
 
 const required = ["SESSION_SECRET", "ADMIN_USERNAME", "ADMIN_PASSWORD_HASH", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_VERIFY_TOKEN"];
 const missing = required.filter(k => !process.env[k]);
@@ -105,6 +106,27 @@ app.post("/api/campaigns/:id/send", auth, async (req,res) => {
  res.json({sent,failed,skipped:recipients.length-sent-failed,total:recipients.length});
 });
 
+app.get("/api/wa/status", auth, (req,res) => res.json(wa.status()));
+app.post("/api/wa/connect", auth, async (req,res) => { try { await wa.start(); res.json(wa.status()); } catch(e) { res.status(500).json({error:e.message}); } });
+app.post("/api/wa/disconnect", auth, async (req,res) => { try { await wa.disconnect(); res.json(wa.status()); } catch(e) { res.status(500).json({error:e.message}); } });
+app.get("/api/wa/groups", auth, async (req,res) => { try { res.json(await wa.refreshGroups()); } catch(e) { res.status(400).json({error:e.message}); } });
+app.patch("/api/wa/groups/:jid", auth, (req,res) => {
+ const approved=req.body.approved===true?1:0;
+ const info=wa.db.prepare("UPDATE wa_groups SET approved=? WHERE jid=?").run(approved,req.params.jid);
+ if(!info.changes) return res.status(404).json({error:"Grup bulunamadı."});
+ res.json({ok:true,approved:!!approved});
+});
+app.get("/api/wa/messages", auth, (req,res) => res.json(wa.db.prepare("SELECT * FROM wa_messages ORDER BY id DESC LIMIT 100").all()));
+app.post("/api/wa/relay", auth, async (req,res) => {
+ if(req.body.confirm!==true) return res.status(400).json({error:"Gönderim onayı gerekli."});
+ const m=wa.db.prepare("SELECT * FROM wa_messages WHERE id=?").get(Number(req.body.message_id));
+ if(!m) return res.status(404).json({error:"Kaynak mesaj bulunamadı."});
+ try {
+  const results=await wa.sendToGroups(m.body,req.body.group_jids);
+  for(const r of results) db.prepare("INSERT INTO logs(recipient,campaign_id,status,detail) VALUES(?,?,?,?)").run(r.jid,null,r.ok?"sent":"failed",r.ok?"Grup mesajı gönderildi.":r.error);
+  res.json({results});
+ } catch(e) { res.status(400).json({error:e.message}); }
+});
 app.get("/webhook", (req,res) => {
  const mode=req.query["hub.mode"], token=req.query["hub.verify_token"], challenge=req.query["hub.challenge"];
  if(mode==="subscribe" && token===process.env.WHATSAPP_VERIFY_TOKEN) return res.status(200).send(challenge);
