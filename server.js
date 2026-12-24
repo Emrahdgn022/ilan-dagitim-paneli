@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS logs (
 );
 `);
 
+app.set("trust proxy", 1); // Railway arkasında güvenli oturum çerezleri
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "1mb" }));
 app.use(session({
