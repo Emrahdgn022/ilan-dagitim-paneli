@@ -123,7 +123,7 @@ app.post("/api/wa/relay", auth, async (req,res) => {
  const m=wa.db.prepare("SELECT * FROM wa_messages WHERE id=?").get(Number(req.body.message_id));
  if(!m) return res.status(404).json({error:"Kaynak mesaj bulunamadı."});
  try {
-  const results=await wa.sendToGroups(m.body,req.body.group_jids);
+  const results=await wa.sendToGroups(m.body,req.body.group_jids,m.id);
   for(const r of results) db.prepare("INSERT INTO logs(recipient,campaign_id,status,detail) VALUES(?,?,?,?)").run(r.jid,null,r.ok?"sent":"failed",r.ok?"Grup mesajı gönderildi.":r.error);
   res.json({results});
  } catch(e) { res.status(400).json({error:e.message}); }
