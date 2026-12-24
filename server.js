@@ -136,5 +136,6 @@ app.get("/webhook", (req,res) => {
 app.post("/webhook", (req,res) => { res.sendStatus(200); });
 app.use(express.static(path.join(__dirname,"public")));
 app.get("*", (req,res) => res.sendFile(path.join(__dirname,"public","index.html")));
+app.get("/health", (req,res) => res.status(200).json({ok:true,service:"whatsapp-ilan-paneli"}));
 const port=process.env.PORT || 3000;
 app.listen(port,()=>console.log("Panel port "+port));
