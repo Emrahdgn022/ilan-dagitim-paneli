@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: whatsapp-ilan-paneli
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    disk:
+      name: whatsapp-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_USERNAME
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATA_DIR
+        value: /app/data
+      - key: AUTH_DIR
+        value: /app/data/auth_info
