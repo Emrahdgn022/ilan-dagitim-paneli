@@ -135,7 +135,12 @@ app.get("/webhook", (req,res) => {
 });
 app.post("/webhook", (req,res) => { res.sendStatus(200); });
 app.use(express.static(path.join(__dirname,"public")));
+app.get("/health", (req,res) => res.status(200).json({ok:true,service:"whatsapp-ilan-paneli",time:new Date().toISOString()}));
 app.get("*", (req,res) => res.sendFile(path.join(__dirname,"public","index.html")));
-app.get("/health", (req,res) => res.status(200).json({ok:true,service:"whatsapp-ilan-paneli"}));
 const port=process.env.PORT || 3000;
-app.listen(port,()=>console.log("Panel port "+port));
+app.listen(port,()=>{
+ console.log("Panel port "+port);
+ // Persistent Railway volume varsa kayıtlı WhatsApp oturumunu otomatik geri yükle.
+ // İlk kurulumda QR üretir; kullanıcı panelden QR durumunu görüntüleyebilir.
+ wa.start().catch(err=>console.error("WhatsApp otomatik bağlantı başlatılamadı:",err.message));
+});
