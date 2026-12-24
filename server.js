@@ -8,8 +8,8 @@ db.serialize(()=>{db.run("PRAGMA journal_mode=WAL");db.run("CREATE TABLE IF NOT 
 const run=(s,p=[])=>new Promise((r,j)=>db.run(s,p,function(e){e?j(e):r(this)})),all=(s,p=[])=>new Promise((r,j)=>db.all(s,p,(e,x)=>e?j(e):r(x))),get=(s,p=[])=>new Promise((r,j)=>db.get(s,p,(e,x)=>e?j(e):r(x)));
 const log=async(level,action,detail="")=>{await run("INSERT INTO logs(created_at,level,action,detail) VALUES(?,?,?,?)",[new Date().toISOString(),level,action,String(detail)]);io.emit("log")};
 app.disable("x-powered-by");app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:"20mb"}));
-app.use(session({store:new SQLiteStore({db:"sessions.sqlite",dir:DATA}),secret:process.env.SESSION_SECRET||crypto.randomBytes(48).toString("hex"),resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:43200000}}));
-io.engine.use((req,res,next)=>next());
+const sessionMiddleware=session({store:new SQLiteStore({db:"sessions.sqlite",dir:DATA}),secret:process.env.SESSION_SECRET||crypto.randomBytes(48).toString("hex"),resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:43200000}}));
+app.use(sessionMiddleware);io.engine.use(sessionMiddleware);io.use((socket,next)=>socket.request.session?.user?next():next(new Error("Unauthorized")));
 const auth=(q,s,n)=>q.session?.user?n():s.status(401).json({error:"Oturum açın"});
 let sock=null,qr=null,state="disconnected",number=null,groups=[],queue=[],busy=false,lastError="";
 function statePush(){io.emit("wa-state",{state,qr,number,lastError})}
