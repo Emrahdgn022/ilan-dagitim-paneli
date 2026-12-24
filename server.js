@@ -117,7 +117,7 @@ app.patch("/api/wa/groups/:jid", auth, (req,res) => {
  if(!info.changes) return res.status(404).json({error:"Grup bulunamadı."});
  res.json({ok:true,approved:!!approved});
 });
-app.get("/api/wa/messages", auth, (req,res) => res.json(wa.db.prepare("SELECT * FROM wa_messages ORDER BY id DESC LIMIT 100").all()));
+app.get("/api/wa/messages", auth, (req,res) => { const jid=String(req.query.group_jid||""); const rows=jid ? wa.db.prepare("SELECT * FROM wa_messages WHERE group_jid=? ORDER BY id DESC LIMIT 100").all(jid) : wa.db.prepare("SELECT * FROM wa_messages ORDER BY id DESC LIMIT 100").all(); res.json(rows); });
 app.post("/api/wa/relay", auth, async (req,res) => {
  if(req.body.confirm!==true) return res.status(400).json({error:"Gönderim onayı gerekli."});
  const m=wa.db.prepare("SELECT * FROM wa_messages WHERE id=?").get(Number(req.body.message_id));
