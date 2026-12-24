@@ -10,6 +10,7 @@ const db = require("better-sqlite3")(process.env.DB_PATH || path.join(__dirname,
 db.exec(`
 CREATE TABLE IF NOT EXISTS wa_groups (jid TEXT PRIMARY KEY, name TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS wa_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, group_jid TEXT NOT NULL, group_name TEXT, sender TEXT, body TEXT NOT NULL, message_key TEXT UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS wa_relays (message_id INTEGER NOT NULL, jid TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(message_id,jid));
 `);
 const authDir = process.env.WA_AUTH_DIR || path.join(__dirname,"wa-auth");
 const textOf = m => m?.conversation || m?.extendedTextMessage?.text || m?.imageMessage?.caption || m?.videoMessage?.caption || "";
@@ -57,7 +58,7 @@ async function refreshGroups() {
  return db.prepare("SELECT * FROM wa_groups ORDER BY name").all();
 }
 function status(){return {state,phone,qr:qrData,error:lastError};}
-async function sendToGroups(message, jids) {
+async function sendToGroups(message, jids, sourceMessageId) {
  if (!sock || state !== "connected") throw new Error("WhatsApp bağlı değil.");
  if (!Array.isArray(jids) || !jids.length) throw new Error("Hedef grup seçilmedi.");
  const allowed=db.prepare("SELECT jid FROM wa_groups WHERE approved=1").all().map(x=>x.jid);
@@ -65,8 +66,18 @@ async function sendToGroups(message, jids) {
  if (invalid.length) throw new Error("Onaylanmamış gruplara gönderim engellendi.");
  const results=[];
  for (const jid of jids) {
-  try { await sock.sendMessage(jid,{text:message}); results.push({jid,ok:true}); }
-  catch(e){results.push({jid,ok:false,error:e.message});}
+  if (sourceMessageId != null) {
+   try { db.prepare("INSERT INTO wa_relays(message_id,jid,status) VALUES(?,?,'sending')").run(sourceMessageId,jid); }
+   catch { results.push({jid,ok:false,duplicate:true,error:"Bu mesaj bu gruba daha önce gönderildi veya önceki gönderimin sonucu belirsiz."}); continue; }
+  }
+  try {
+   await sock.sendMessage(jid,{text:message});
+   if (sourceMessageId != null) db.prepare("UPDATE wa_relays SET status='sent' WHERE message_id=? AND jid=?").run(sourceMessageId,jid);
+   results.push({jid,ok:true});
+  } catch(e) {
+   if (sourceMessageId != null) db.prepare("UPDATE wa_relays SET status='failed' WHERE message_id=? AND jid=?").run(sourceMessageId,jid);
+   results.push({jid,ok:false,error:e.message});
+  }
  }
  return results;
 }
