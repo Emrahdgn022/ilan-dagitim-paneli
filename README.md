@@ -1,21 +1,25 @@
-# İlan Dağıtım Paneli
+# WhatsApp İlan Paneli
 
-Tarayıcıda çalışan, tek sayfalık ilan yönetim paneli.
+Bu uygulama Meta WhatsApp Business Cloud API üzerinden açıkça izin vermiş bireysel alıcılara, yönetici onayıyla mesaj gönderir.
 
-## Özellikler
-- İlan ekleme, düzenleme ve silme
-- İlan başlığı, açıklaması ve fiyat bilgisi
-- Sahibinden, Hepsiemlak, Emlakjet ve diğer platformları hedef olarak seçme
-- Taslak, dağıtım bekliyor, yayında ve hata durumları
-- Arama ve durum/platform filtreleri
-- Özet istatistikler
-- Verileri tarayıcıdaki localStorage alanında saklama
+## Önemli kapsam
+- WhatsApp Web QR ile kişisel hesap bağlama veya WhatsApp gruplarını listeleme/mesaj aktarma yoktur. Resmî Cloud API bunları sağlamaz.
+- Yalnızca açıkça izinli bireysel alıcılar eklenebilir.
+- WhatsApp'ın mesaj şablonu ve 24 saatlik müşteri hizmeti penceresi kuralları geçerlidir.
+- Her kampanya gönderimi öncesi panelde ayrıca onay istenir.
 
-## Çalıştırma
-`index.html` dosyasını tarayıcıda açman yeterlidir. Derleme veya sunucu kurulumu gerekmez.
+## Kurulum
+1. Node.js 20+ yükleyin.
+2. `npm install`
+3. `.env.example` dosyasını `.env` olarak kopyalayın.
+4. Yönetici parolası hash'i üretin:
+   `node -e "console.log(require('bcryptjs').hashSync('GÜÇLÜ_PAROLA', 12))"`
+5. Meta Developer hesabında WhatsApp Cloud API kurup `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` değerlerini tanımlayın.
+6. `SESSION_SECRET` için uzun ve rastgele bir değer belirleyin.
+7. `npm start`
 
-## Önemli
-Bu sürüm ilan kayıtlarını ve dağıtım durumlarını yönetir; dış platformlara otomatik ilan göndermez. Gerçek yayın entegrasyonu için her platformun onaylı API/iş ortağı erişimi, kimlik doğrulama bilgileri ve platforma özel alan eşleştirmeleri gerekir.
-
-## Dosyalar
-- `index.html`: Uygulamanın tamamı (HTML, CSS ve JavaScript).
+## Railway
+- Deploy from GitHub repository.
+- Start command: `npm start`
+- Kalıcı veri için Railway Volume ekleyip `DB_PATH=/data/data.sqlite` tanımlayın ve volume'ü `/data` konumuna bağlayın.
+- Tüm ortam değişkenlerini Railway Variables bölümüne girin.
